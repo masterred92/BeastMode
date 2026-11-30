@@ -2,6 +2,13 @@
 
 # Beast Mode (WoW: Forever) v1.0.0
 
+[![MasterRed](https://img.shields.io/badge/MasterRed-Play%20smarter%20%7C%20Know%20more-DB353A?labelColor=141416)](https://github.com/masterred92) ![Independent developer](https://img.shields.io/badge/Independent-Developer-E7E7EA?labelColor=141416)
+
+**See pet happiness, ability activity and your hunter, pet and Hawk damage split.**
+
+[Explore the MasterRed addon collection](https://github.com/masterred92)
+
+
 [![Tests](https://github.com/masterred92/BeastMode/actions/workflows/tests.yml/badge.svg)](https://github.com/masterred92/BeastMode/actions/workflows/tests.yml) [![WoW: Forever](https://img.shields.io/badge/WoW%3A%20Forever-Interface%2016001-c8a165)](https://github.com/masterred92/BeastMode/blob/main/BeastMode.toc) [![License: MIT](https://img.shields.io/github/license/masterred92/BeastMode)](https://github.com/masterred92/BeastMode/blob/main/LICENSE)
 
 A pet and Hawk box for Hunters. A small green-and-leather box shows your pet's name, family and happiness, and flashes every time your pet uses an ability or you call a Hawk. When the fight ends it shows how your damage split between **you, your pet and your Hawk**, taken from the game's own damage meter.
@@ -54,3 +61,8 @@ The box only appears on a Hunter. Move it by dragging; resize it with the corner
 
 ## Licence
 MIT. Written from scratch; no code copied from other addons.
+
+## More from MasterRed
+
+- [Gale Count](https://github.com/masterred92/GaleCount)
+- [Swing State](https://github.com/masterred92/SwingState)

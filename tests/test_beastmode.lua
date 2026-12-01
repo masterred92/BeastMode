@@ -112,4 +112,11 @@ M.slash("/bmode", "show")
 check(not UI.Frame():IsShown() and M.printed("only shows on a Hunter"), "hidden for non-Hunters")
 M.class = "HUNTER"; M.slash("/bmode", "show")
 check(UI.Frame():IsShown(), "show")
+local history = BM.DB().history
+check(type(history) == "table" and #history >= 2, "historical fights survive session reset")
+local count = #history
+BM.FinishFight(BM.fight, nil)
+check(#history == count, "duplicate fight finish ignored")
+M.prints = {}; M.slash("/bmode", "history")
+check(M.printed("observed"), "history command reports observations")
 M.done("BeastMode")

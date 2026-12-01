@@ -311,6 +311,9 @@ SlashCmdList.KENNYBEASTMODE = function(msg)
       local who = row.creature ~= "" and (" (" .. row.creature .. ")") or ""
       Core.Print(("  %d  %s%s  %s  <- %s"):format(row.spellID, tostring(name), who, BM.Short(row.amount), row.who))
     end
+  elseif cmd == "history" then
+    Core.Print("Recent fights: observed values only; unknown values are ?.")
+    for _, line in ipairs(BM.HistoryLines()) do Core.Print(line) end
   elseif cmd == "debug" then Core.PrintDebug()
   elseif cmd == "report" then Core.ShowReport(BM.StateLines())
   else help() end

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.1.0
+- `/bmode history` displays recent pet and hawk observations, retaining up to 100 fights across session resets. Unavailable split damage remains unknown; duplicate finishes are ignored.
+
 ## 1.0.0
 - First release for WoW: Forever (Interface 16001, client 1.60.1).
 - Pet name, family and happiness (green / yellow / red), next to Blizzard's pet frame, never replacing it.

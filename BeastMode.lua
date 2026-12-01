@@ -231,6 +231,7 @@ end
 local function share(part, total) return total > 0 and part / total or 0 end
 
 function BM.FinishFight(f, r)
+  if f.done then return BM.lastFight end
   f.done = true
   local res = { pet = f.pet, hawks = f.hawks, duration = f.duration or 0 }
   if r then
@@ -240,6 +241,9 @@ function BM.FinishFight(f, r)
   end
   BM.lastFight = res
   if db and (f.pet > 0 or f.hawks > 0 or (r and r.total > 0)) then
+    db.history = type(db.history) == "table" and db.history or {}
+    db.history[#db.history + 1] = { at = C.Now(), duration = res.duration, pet = res.pet, hawks = res.hawks, petDmg = res.petSplit and res.petDmg or nil, hawkDmg = res.hawkSplit and res.hawkDmg or nil, total = res.total }
+    while #db.history > 100 do table.remove(db.history, 1) end
     local s = db.session
     s.fights = s.fights + 1
     if r then
@@ -249,6 +253,16 @@ function BM.FinishFight(f, r)
   end
   if ns.UI then ns.UI.Refresh() end
   return res
+end
+
+function BM.HistoryLines()
+  local lines, history = {}, db and db.history or {}
+  for i = #history, math.max(1, #history - 19), -1 do
+    local h = history[i]
+    lines[#lines + 1] = ("%s | %ds | observed pet %d, hawks %d | pet %s, hawk %s / total %s"):format(date("%d %b %H:%M", h.at), math.floor(h.duration), h.pet, h.hawks, BM.Short(h.petDmg), BM.Short(h.hawkDmg), BM.Short(h.total))
+  end
+  if #lines == 0 then lines[1] = "No recorded fights yet." end
+  return lines
 end
 
 function BM.ResetSession()

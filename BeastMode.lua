@@ -143,30 +143,40 @@ function BM.MeterAvailable()
   return avail == true, why
 end
 
+local function sessionIDs()
+  local api = C_DamageMeter and C_DamageMeter.GetAvailableCombatSessions
+  if not api then return nil end
+  local ok, sessions = pcall(api)
+  if not ok or type(sessions) ~= "table" or C.IsSecret(sessions) then return nil end
+  local ids = {}
+  for _, entry in ipairs(sessions) do
+    local id = C.SafeNumber(entry.sessionID)
+    if not id then return nil end
+    ids[id] = true
+  end
+  return ids
+end
+
+local function observeSession(_, sessionID)
+  local f = BM.fight
+  local id = C.SafeNumber(sessionID)
+  if not f or f.done or not (f.inCombat or f.ended) or not f.previousIDs or not id or f.previousIDs[id] then return end
+  if f.meterID and f.meterID ~= id then f.ambiguous = true; f.reads = {} end
+  f.meterID = id
+end
+
 function BM.MeterSource()
   if not C_DamageMeter then return nil end
   local guid = playerGUID()
   local dmg = Enum and Enum.DamageMeterType and Enum.DamageMeterType.DamageDone or 0
-  if C_DamageMeter.GetAvailableCombatSessions and C_DamageMeter.GetCombatSessionSourceFromID then
-    local ok, list = pcall(C_DamageMeter.GetAvailableCombatSessions)
-    local newest
-    if ok and type(list) == "table" then
-      for _, s in ipairs(list) do
-        local id = C.SafeNumber(s.sessionID)
-        if id and (not newest or id > newest) then newest = id end
-      end
-    end
-    if newest then
-      local ok2, src = pcall(C_DamageMeter.GetCombatSessionSourceFromID, newest, dmg, guid)
-      if ok2 and type(src) == "table" then return src end
-    end
+  local f = BM.fight
+  local ids = f and f.meterID and not f.ambiguous and sessionIDs()
+  if not ids or not ids[f.meterID] or not C_DamageMeter.GetCombatSessionSourceFromID then return nil end
+  for id in pairs(ids) do
+    if id ~= f.meterID and not f.previousIDs[id] then return nil end
   end
-  if C_DamageMeter.GetCombatSessionSourceFromType then
-    local cur = Enum and Enum.DamageMeterSessionType and Enum.DamageMeterSessionType.Current or 1
-    local ok, src = pcall(C_DamageMeter.GetCombatSessionSourceFromType, cur, dmg, guid)
-    if ok and type(src) == "table" then return src end
-  end
-  return nil
+  local ok, src = pcall(C_DamageMeter.GetCombatSessionSourceFromID, f.meterID, dmg, guid)
+  if ok and type(src) == "table" and not C.IsSecret(src) then return src end
 end
 
 function BM.LiveSource()
@@ -186,7 +196,7 @@ function BM.ReadMeter(src, petNames)
   if type(src) ~= "table" then return nil, "no meter data" end
   local total = C.SafeNumber(src.totalAmount)
   if not total then return nil, "secret" end
-  local out = { total = total, you = 0, pet = 0, hawk = 0, rows = {}, petSplit = false, hawkSplit = false }
+  local out = { total = total, you = 0, pet = 0, hawk = 0, unknown = 0, rows = {}, petSplit = false, hawkSplit = false }
   for _, sp in ipairs(type(src.combatSpells) == "table" and src.combatSpells or {}) do
     local id, amount = C.SafeNumber(sp.spellID), C.SafeNumber(sp.totalAmount)
     local creature = sp.creatureName
@@ -194,7 +204,7 @@ function BM.ReadMeter(src, petNames)
     creature = type(creature) == "string" and creature or ""
     local who
     if BM.HAWK[id] then who = "hawk"
-    elseif creature ~= "" then who = petNames[creature] and "pet" or "hawk"
+    elseif creature ~= "" then who = petNames[creature] and "pet" or "unknown"
     else who = "you" end
     out[who] = out[who] + amount
     if who == "pet" then out.petSplit = true elseif who == "hawk" then out.hawkSplit = true end
@@ -205,8 +215,15 @@ function BM.ReadMeter(src, petNames)
 end
 
 -- ---------- fights ----------
+local function finishPending()
+  local f = BM.fight
+  if f and f.ended and not f.done then BM.FinishFight(f) end
+end
+
 function BM.StartFight()
+  finishPending()
   BM.fight = newFight()
+  BM.fight.previousIDs = sessionIDs()
   BM.fight.inCombat = true
   BM.UpdatePet()
   if ns.UI then ns.UI.OnCombat(true) end
@@ -214,6 +231,8 @@ end
 
 function BM.EndFight()
   local f = BM.fight
+  if f.done or f.ended then return end
+  f.ended = true
   f.inCombat = false
   f.duration = math.max(0, now() - f.start)
   if ns.UI then ns.UI.OnCombat(false) end
@@ -235,6 +254,7 @@ function BM.FinishFight(f, r)
   f.done = true
   local res = { pet = f.pet, hawks = f.hawks, duration = f.duration or 0 }
   if r then
+    res.unknown = r.unknown
     res.total, res.you, res.petDmg, res.hawkDmg = r.total, r.you, r.pet, r.hawk
     res.petSplit, res.hawkSplit = r.petSplit, r.hawkSplit
     res.youShare, res.petShare, res.hawkShare = share(r.you, r.total), share(r.pet, r.total), share(r.hawk, r.total)
@@ -242,7 +262,7 @@ function BM.FinishFight(f, r)
   BM.lastFight = res
   if db and (f.pet > 0 or f.hawks > 0 or (r and r.total > 0)) then
     db.history = type(db.history) == "table" and db.history or {}
-    db.history[#db.history + 1] = { at = C.Now(), duration = res.duration, pet = res.pet, hawks = res.hawks, petDmg = res.petSplit and res.petDmg or nil, hawkDmg = res.hawkSplit and res.hawkDmg or nil, total = res.total }
+    db.history[#db.history + 1] = { at = C.Now(), duration = res.duration, pet = res.pet, hawks = res.hawks, petDmg = res.petSplit and res.petDmg or nil, hawkDmg = res.hawkSplit and res.hawkDmg or nil, total = res.total, unknown = res.unknown }
     while #db.history > 100 do table.remove(db.history, 1) end
     local s = db.session
     s.fights = s.fights + 1
@@ -267,6 +287,7 @@ end
 
 function BM.ResetSession()
   if not db then return end
+  finishPending()
   db.session = newSession()
   BM.lastFight = nil
   if ns.UI then ns.UI.Refresh() end
@@ -381,6 +402,8 @@ end
 -- ---------- events ----------
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("ADDON_LOADED")
+ev:RegisterEvent("DAMAGE_METER_COMBAT_SESSION_UPDATED")
+ev:RegisterEvent("DAMAGE_METER_RESET")
 ev:RegisterEvent("PLAYER_REGEN_DISABLED")
 ev:RegisterEvent("PLAYER_REGEN_ENABLED")
 ev:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "pet")
@@ -389,6 +412,8 @@ ev:RegisterEvent("UNIT_HAPPINESS")
 for _, e in ipairs({ "PLAYER_LOGIN", "TRAIT_CONFIG_UPDATED", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_TALENT_UPDATE" }) do ev:RegisterEvent(e) end
 
 local handlers = {
+  DAMAGE_METER_COMBAT_SESSION_UPDATED = observeSession,
+  DAMAGE_METER_RESET = function() if BM.fight then BM.fight.ambiguous = true; BM.fight.reads = {} end end,
   PLAYER_REGEN_DISABLED = function() BM.StartFight() end,
   PLAYER_REGEN_ENABLED = function()
     BM.EndFight()

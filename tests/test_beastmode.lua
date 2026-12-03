@@ -58,10 +58,10 @@ check(UI.Frame().reset.shown == false, "Reset button hidden in combat")
 M.combat = false
 M.meter = { total = 10000, rows = { { 75, 4000 }, { 3044, 1000 }, { 6603, 2000, "Fang" }, { 17253, 1000, "Fang" },
   { 1293527, 500 }, { 6603, 1500, "Hawk" } } }
-M.fire("PLAYER_REGEN_ENABLED"); M.advance(1)
+M.meterID = (M.meterID or 7) + 1; M.fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 0, M.meterID); M.fire("PLAYER_REGEN_ENABLED"); M.advance(1)
 local f = BM.lastFight
-check(f and f.you == 5000 and f.petDmg == 3000 and f.hawkDmg == 2000, "split: you 5000, pet 3000, Hawk 2000")
-check(math.abs(f.youShare - 0.5) < 1e-9 and math.abs(f.petShare - 0.3) < 1e-9 and math.abs(f.hawkShare - 0.2) < 1e-9, "split shares")
+check(f and f.you == 5000 and f.petDmg == 3000 and f.hawkDmg == 500 and f.unknown == 1500, "split: you 5000, pet 3000, Hawk 500 and unidentified melee 1500")
+check(math.abs(f.youShare - 0.5) < 1e-9 and math.abs(f.petShare - 0.3) < 1e-9 and math.abs(f.hawkShare - 0.05) < 1e-9, "split shares")
 local s = BM.SessionStats()
 check(s.pet == 2 and s.hawks == 1 and s.petDmg == 3000 and s.total == 10000, "session totals")
 check(KennyBeastModeDB.petSplits == true, "learned that the meter lists pet lines")
@@ -71,13 +71,13 @@ check(UI.Frame().reset.shown == true, "Reset back after combat")
 M.fire("PLAYER_REGEN_DISABLED"); M.combat = true; M.advance(5)
 M.fire("UNIT_SPELLCAST_SUCCEEDED", "pet", "p9", 17253)
 M.combat = false; M.meter = { total = 3000, rows = { { 75, 3000 } } }
-M.fire("PLAYER_REGEN_ENABLED"); M.advance(1)
+M.meterID = (M.meterID or 7) + 1; M.fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 0, M.meterID); M.fire("PLAYER_REGEN_ENABLED"); M.advance(1)
 check(BM.lastFight.petDmg == 0 and KennyBeastModeDB.petSplits == false, "no pet lines: nothing made up")
 check(table.concat(UI.Lines(), "\n"):find("counting pet casts only", 1, true), "window says counting pet casts only")
 -- secret creature names after combat: no split
 M.fire("PLAYER_REGEN_DISABLED"); M.combat = true; M.advance(5)
 M.combat = false; M.meter = { total = 100, rows = { { 6603, 100, secretName } } }
-M.fire("PLAYER_REGEN_ENABLED"); M.advance(10)
+M.meterID = (M.meterID or 7) + 1; M.fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 0, M.meterID); M.fire("PLAYER_REGEN_ENABLED"); M.advance(10)
 check(BM.lastFight.total == nil, "secret creature name: no split")
 
 -- slash commands (both names)
